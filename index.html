@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>六爻排盘</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: "Microsoft YaHei", "SimHei", monospace;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        h1 { text-align: center; color: #333; }
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .card h3 { margin-top: 0; color: #666; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .yao-row {
+            display: flex;
+            align-items: center;
+            margin: 10px 0;
+            gap: 10px;
+        }
+        .yao-label { width: 60px; font-weight: bold; }
+        .coin-btn {
+            padding: 8px 16px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .coin-btn:hover { border-color: #007bff; }
+        .coin-btn.selected { background: #007bff; color: white; border-color: #007bff; }
+        .coin-btn.yang { background: #fff3cd; }
+        .coin-btn.yin { background: #d4edda; }
+        .coin-btn.yang.selected { background: #ffc107; color: #333; }
+        .coin-btn.yin.selected { background: #28a745; color: white; }
+        .result {
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 14px;
+            line-height: 1.8;
+            background: #fafafa;
+            padding: 15px;
+            border-radius: 4px;
+            border: 1px solid #eee;
+        }
+        .btn-primary {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+        }
+        .btn-primary:hover { background: #0056b3; }
+        .info { color: #666; font-size: 14px; margin-bottom: 15px; }
+        input[type="datetime-local"] {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔮 六爻排盘</h1>
+    
+    <div class="card">
+        <h3>起卦时间</h3>
+        <input type="datetime-local" id="datetime" />
+    </div>
+    
+    <div class="card">
+        <h3>硬币投掷结果</h3>
+        <p class="info">背为阳(3)，字为阴(2)。三背=老阳○，两背一字=少阴，一背两字=少阳，三字=老阴×</p>
+        <div id="yao-inputs"></div>
+    </div>
+    
+    <div class="card">
+        <button class="btn-primary" onclick="calculate()">排盘</button>
+    </div>
+    
+    <div class="card" id="result-card" style="display:none;">
+        <h3>排盘结果</h3>
+        <div class="result" id="result"></div>
+    </div>
+
+    <script src="najia.js"></script>
+    <script>
+        const yaoNames = ['初爻', '二爻', '三爻', '四爻', '五爻', '上爻'];
+        const coinOptions = [
+            { value: 3, label: '三背 (老阳○)', coins: '背背背' },
+            { value: 2, label: '两背一字 (少阴)', coins: '背背字' },
+            { value: 1, label: '一背两字 (少阳)', coins: '背字字' },
+            { value: 4, label: '三字 (老阴×)', coins: '字字字' }
+        ];
+        
+        // 初始化
+        function init() {
+            // 设置当前时间
+            const now = new Date();
+            const offset = now.getTimezoneOffset() * 60000;
+            const local = new Date(now - offset);
+            document.getElementById('datetime').value = local.toISOString().slice(0, 16);
+            
+            // 生成爻位输入
+            const container = document.getElementById('yao-inputs');
+            for (let i = 0; i < 6; i++) {
+                const row = document.createElement('div');
+                row.className = 'yao-row';
+                row.innerHTML = `
+                    <span class="yao-label">${yaoNames[i]}</span>
+                    ${coinOptions.map(opt => `
+                        <button class="coin-btn ${opt.value % 2 === 1 ? 'yang' : 'yin'}" 
+                                data-yao="${i}" data-value="${opt.value}"
+                                onclick="selectCoin(this)">
+                            ${opt.coins}
+                        </button>
+                    `).join('')}
+                `;
+                container.appendChild(row);
+            }
+        }
+        
+        // 选择硬币结果
+        function selectCoin(btn) {
+            const yao = btn.dataset.yao;
+            document.querySelectorAll(`[data-yao="${yao}"]`).forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+        }
+        
+        // 计算排盘
+        function calculate() {
+            const params = [];
+            for (let i = 0; i < 6; i++) {
+                const selected = document.querySelector(`[data-yao="${i}"].selected`);
+                if (!selected) {
+                    alert(`请选择${yaoNames[i]}的投掷结果`);
+                    return;
+                }
+                params.push(parseInt(selected.dataset.value));
+            }
+            
+            const datetime = document.getElementById('datetime').value;
+            const date = datetime ? new Date(datetime) : new Date();
+            
+            try {
+                const najia = new Najia(1);
+                najia.compile({ params, date });
+                const result = najia.render();
+                
+                document.getElementById('result').textContent = result;
+                document.getElementById('result-card').style.display = 'block';
+                
+                // 滚动到结果
+                document.getElementById('result-card').scrollIntoView({ behavior: 'smooth' });
+            } catch (e) {
+                alert('排盘出错：' + e.message);
+                console.error(e);
+            }
+        }
+        
+        init();
+    </script>
+</body>
+</html>
